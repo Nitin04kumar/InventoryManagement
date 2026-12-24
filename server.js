@@ -18,7 +18,7 @@ const {
   TURSO_AUTH_TOKEN,
   JWT_SECRET,
   PORT = 8080,
-  CORS_ORIGINS = 'http://localhost:5173,http://localhost:4173,capacitor://localhost,http://localhost,null'
+  CORS_ORIGINS = 'http://localhost:5173,http://localhost:4173,capacitor://localhost,http://localhost,null,https://inventorymanagement-seven-smoky.vercel.app'
 } = process.env;
 
 if (!TURSO_DATABASE_URL || !TURSO_AUTH_TOKEN) {

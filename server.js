@@ -91,6 +91,19 @@ app.use(cors({
   credentials: false
 }));
 app.use(express.json({ limit: '1mb' }));
+if (process.env.VERCEL) {
+  app.use(async (_req, res, next) => {
+    try {
+      await initializeDatabase();
+      next();
+    } catch (error) {
+      console.error(error);
+      res.status(503).json({
+        error: 'The API is not fully configured. Check the backend environment variables.'
+      });
+    }
+  });
+}
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false }));
 
 function issueToken(user) {
@@ -341,6 +354,7 @@ app.use((err, _req, res, _next) => {
 });
 
 export { app };
+export default app;
 
 if (!process.env.VERCEL) {
   await initializeDatabase();

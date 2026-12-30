@@ -29,19 +29,27 @@ const {
   CORS_ORIGINS = 'http://localhost:5173,http://localhost:4173,capacitor://localhost,http://localhost,null,https://inventorymanagement-seven-smoky.vercel.app'
 } = process.env;
 
-if (!TURSO_DATABASE_URL || !TURSO_AUTH_TOKEN) {
+if (!process.env.VERCEL && (!TURSO_DATABASE_URL || !TURSO_AUTH_TOKEN)) {
   console.error('Missing TURSO_DATABASE_URL or TURSO_AUTH_TOKEN. Copy backend/.env.example to backend/.env and fill them in.');
   process.exit(1);
 }
-if (!JWT_SECRET || JWT_SECRET.length < 32) {
+if (!process.env.VERCEL && (!JWT_SECRET || JWT_SECRET.length < 32)) {
   console.error('JWT_SECRET is required and must contain at least 32 characters.');
   process.exit(1);
 }
 
-const db = createClient({ url: TURSO_DATABASE_URL, authToken: TURSO_AUTH_TOKEN });
+const db = TURSO_DATABASE_URL && TURSO_AUTH_TOKEN
+  ? createClient({ url: TURSO_DATABASE_URL, authToken: TURSO_AUTH_TOKEN })
+  : null;
 
-async function initializeDatabase() {
-  await db.batch([
+let databaseInitialization;
+export async function initializeDatabase() {
+  if (!db) throw new Error('Missing TURSO_DATABASE_URL or TURSO_AUTH_TOKEN.');
+  if (!JWT_SECRET || JWT_SECRET.length < 32) {
+    throw new Error('JWT_SECRET is required and must contain at least 32 characters.');
+  }
+  if (!databaseInitialization) {
+    databaseInitialization = db.batch([
     `CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
@@ -64,7 +72,9 @@ async function initializeDatabase() {
       PRIMARY KEY (account_id, collection, record_id)
     )`,
     `CREATE INDEX IF NOT EXISTS idx_sync_account ON sync_documents(account_id)`
-  ], 'write');
+    ], 'write');
+  }
+  await databaseInitialization;
 }
 
 const app = express();
@@ -330,8 +340,12 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: message });
 });
 
-await initializeDatabase();
-app.listen(Number(PORT), '0.0.0.0', () => {
-  console.log(`Stockroom API listening on http://localhost:${PORT}`);
-  console.log('Cloud database: Turso (libSQL)');
-});
+export { app };
+
+if (!process.env.VERCEL) {
+  await initializeDatabase();
+  app.listen(Number(PORT), '0.0.0.0', () => {
+    console.log(`Stockroom API listening on http://localhost:${PORT}`);
+    console.log('Cloud database: Turso (libSQL)');
+  });
+}
